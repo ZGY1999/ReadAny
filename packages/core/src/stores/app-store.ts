@@ -23,6 +23,7 @@ export type SettingsTab =
   | "reading"
   | "fonts"
   | "ai"
+  | "mcp"
   | "vectorModel"
   | "tts"
   | "translation"

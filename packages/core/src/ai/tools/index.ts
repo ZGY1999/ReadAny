@@ -10,6 +10,7 @@
  * - Skill Tools: getSkills, skillToTool
  * - Mindmap Tools: mindmap
  * - Context Tools: getCurrentChapter, getSelection, getReadingProgress, getRecentHighlights, getSurroundingContext
+ * - MCP Tools: tools from connected MCP servers
  */
 import type { Skill } from "../../types";
 import {
@@ -33,6 +34,7 @@ import {
 import { createMindmapTool } from "./mindmap-tools";
 import { createRagSearchTool, createRagTocTool, createRagContextTool } from "./rag-tools";
 import { createGetSkillsTool, skillToTool } from "./skill-tools";
+import { getMCPManager } from "../mcp/manager";
 import type { ToolDefinition } from "./tool-types";
 
 // Re-export types and key functions for external consumers
@@ -55,7 +57,63 @@ function getGeneralTools(): ToolDefinition[] {
 }
 
 /** Get available tools based on current state */
-export function getAvailableTools(options: {
+export async function getAvailableTools(options: {
+  bookId?: string | null;
+  isVectorized: boolean;
+  enabledSkills: Skill[];
+}): Promise<ToolDefinition[]> {
+  const tools: ToolDefinition[] = [];
+
+  // General tools are always available (no bookId required)
+  tools.push(...getGeneralTools());
+
+  if (options.bookId) {
+    // Context tools (always available when book is loaded)
+    tools.push(...getContextTools(options.bookId));
+
+    // RAG tools (require vectorization)
+    if (options.isVectorized) {
+      tools.push(
+        createRagSearchTool(options.bookId),
+        createRagTocTool(options.bookId),
+        createRagContextTool(options.bookId),
+      );
+
+      // Content analysis tools (require chunks from vectorization)
+      tools.push(
+        createSummarizeTool(options.bookId),
+        createExtractEntitiesTool(options.bookId),
+        createAnalyzeArgumentsTool(options.bookId),
+        createFindQuotesTool(options.bookId),
+        createCompareSectionsTool(options.bookId),
+      );
+    }
+
+    // Annotation & citation tools (always available when book is loaded)
+    tools.push(createGetAnnotationsTool(options.bookId), createAddCitationTool(options.bookId));
+  }
+
+  // Add custom skills
+  for (const skill of options.enabledSkills) {
+    tools.push(skillToTool(skill));
+  }
+
+  // Add MCP tools from connected servers
+  try {
+    const mcpManager = getMCPManager();
+    if (mcpManager) {
+      const mcpTools = await mcpManager.getTools();
+      tools.push(...mcpTools);
+    }
+  } catch (error) {
+    console.warn("[getAvailableTools] Failed to load MCP tools:", error);
+  }
+
+  return tools;
+}
+
+/** Synchronous version for backward compatibility (skips MCP tools) */
+export function getAvailableToolsSync(options: {
   bookId?: string | null;
   isVectorized: boolean;
   enabledSkills: Skill[];

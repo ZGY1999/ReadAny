@@ -1,10 +1,12 @@
 mod db;
+mod mcp;
 mod storage;
 mod sync;
 mod vector;
 
 use std::sync::Mutex;
 use tauri::Manager;
+use mcp::MCPProcessManager;
 use vector::VectorDBState;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -27,6 +29,7 @@ pub fn run() {
         .manage(VectorDBState {
             db: Mutex::new(None),
         })
+        .manage(MCPProcessManager::new())
         .invoke_handler(tauri::generate_handler![
             sync::commands::sync_vacuum_into,
             sync::commands::sync_integrity_check,
@@ -42,6 +45,9 @@ pub fn run() {
             vector::vector_rebuild,
             vector::vector_reinit,
             vector::vector_shutdown,
+            mcp::mcp_spawn_process,
+            mcp::mcp_process_write,
+            mcp::mcp_process_kill,
         ])
         .setup(|app| {
             let app_handle = app.handle().clone();

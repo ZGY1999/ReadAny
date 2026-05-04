@@ -154,6 +154,33 @@ export interface AIConfig {
   temperature: number;
   maxTokens: number;
   slidingWindowSize: number;
+  /** MCP 服务器配置 */
+  mcpServers?: MCPServerConfig[];
+}
+
+/** MCP 服务器配置 */
+export interface MCPServerConfig {
+  id: string;
+  name: string;
+  enabled: boolean;
+  transport: "stdio" | "sse";
+  /** stdio 配置 */
+  stdio?: {
+    command: string;
+    args?: string[];
+    cwd?: string;
+  };
+  /** SSE/HTTP 配置 */
+  sse?: {
+    url: string;
+    headers?: Record<string, string>;
+  };
+  /** 环境变量 */
+  env?: Record<string, string>;
+  /** 工具过滤（可选，为空则使用所有工具） */
+  toolFilter?: string[];
+  createdAt: number;
+  updatedAt: number;
 }
 
 export type AIModel = string;

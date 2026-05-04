@@ -51,12 +51,12 @@ export interface ReadingAgentOptions {
   isVectorized: boolean;
   deepThinking?: boolean;
   spoilerFree?: boolean;
-  /** Injected tool provider — returns available tools for the agent */
+  /** Injected tool provider — returns available tools for the agent (can be async for MCP) */
   getAvailableTools: (options: {
     bookId: string | null;
     isVectorized: boolean;
     enabledSkills: Skill[];
-  }) => ToolDefinition[];
+  }) => ToolDefinition[] | Promise<ToolDefinition[]>;
   /** Abort signal for immediate cancellation */
   signal?: AbortSignal;
 }
@@ -91,6 +91,19 @@ function buildZodSchema(
   }
 
   return z.object(shape);
+}
+
+export function appendRuntimeToolContext(systemPrompt: string, tools: ToolDefinition[]): string {
+  const mcpTools = tools.filter((tool) => tool.name.startsWith("mcp_"));
+  if (mcpTools.length === 0) return systemPrompt;
+
+  const lines = mcpTools.map((tool) => `- **${tool.name}**: ${tool.description}`);
+  return [
+    systemPrompt,
+    "## Connected MCP Tools",
+    "These tools are available through configured MCP servers. You can call them when the user asks for NotebookLM, external knowledge, or server-specific actions.",
+    lines.join("\n"),
+  ].join("\n\n");
 }
 
 // --- Tool Executor (error-safe wrapper) ---
@@ -142,22 +155,25 @@ export async function* streamReadingAgent(
     // Check abort after async operation
     if (isAborted()) return;
 
-    // Register ALL tools via injected getAvailableTools
-    const tools = getAvailableTools({
+    // Register ALL tools via injected getAvailableTools (supports async for MCP)
+    const tools = await getAvailableTools({
       bookId: book?.id || null,
       isVectorized,
       enabledSkills,
     });
 
     // Build system prompt
-    const systemPrompt = buildSystemPrompt({
-      book,
-      semanticContext,
-      enabledSkills,
-      isVectorized,
-      userLanguage: "zh-CN",
-      spoilerFree,
-    });
+    const systemPrompt = appendRuntimeToolContext(
+      buildSystemPrompt({
+        book,
+        semanticContext,
+        enabledSkills,
+        isVectorized,
+        userLanguage: "zh-CN",
+        spoilerFree,
+      }),
+      tools,
+    );
 
     // Build input messages (history + user input, without system — handled by agent prompt)
     // For DeepSeek reasoner, we must include reasoning_content in assistant messages

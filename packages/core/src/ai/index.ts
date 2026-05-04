@@ -31,8 +31,29 @@ export {
   setEmbeddingWorkerFactory,
 } from "./local-embedding-service";
 
-export { getAvailableTools } from "./tools";
+export { getAvailableTools, getAvailableToolsSync } from "./tools";
 
 export { getContextTools } from "./tools";
 
 export { readingContextService, getReadingContextSnapshot } from "./reading-context-service";
+
+// MCP (Model Context Protocol)
+export {
+  MCPClient,
+  createMCPClient,
+  MCPManager,
+  getMCPManager,
+  initMCPManager,
+  destroyMCPManager,
+  mcpToolToToolDefinition,
+  getMCPTools,
+} from "./mcp";
+export type {
+  MCPServerConfig as MCPServerConfigMCP,
+  MCPToolDefinition,
+  MCPToolResult,
+  MCPContent,
+  MCPClientState,
+  MCPServerStatus,
+  IMCPPlatformService,
+} from "./mcp";

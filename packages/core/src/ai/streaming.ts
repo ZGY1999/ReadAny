@@ -17,12 +17,12 @@ export interface StreamingOptions {
   aiConfig: AIConfig;
   deepThinking?: boolean;
   spoilerFree?: boolean;
-  /** Injected tool provider */
+  /** Injected tool provider (supports async for MCP tools) */
   getAvailableTools: (options: {
     bookId: string | null;
     isVectorized: boolean;
     enabledSkills: Skill[];
-  }) => ToolDefinition[];
+  }) => ToolDefinition[] | Promise<ToolDefinition[]>;
   onToken: (token: string) => void;
   onComplete: (
     fullText: string,

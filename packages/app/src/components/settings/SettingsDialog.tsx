@@ -9,6 +9,7 @@ import { AISettings } from "./AISettings";
 import { AboutSettings } from "./AboutSettings";
 import { FontSettings } from "./FontSettings";
 import { GeneralSettings } from "./GeneralSettings";
+import { MCPSettings } from "./MCPSettings";
 import { ReadSettingsPanel } from "./ReadSettings";
 import { SyncSettings } from "./SyncSettings";
 import { TTSSettings } from "./TTSSettings";
@@ -25,6 +26,7 @@ const TAB_IDS: SettingsTab[] = [
   "reading",
   "fonts",
   "ai",
+  "mcp",
   "vectorModel",
   "tts",
   "translation",
@@ -36,6 +38,7 @@ const TAB_KEYS: Record<SettingsTab, string> = {
   reading: "settings.reading",
   fonts: "settings.fonts",
   ai: "settings.ai",
+  mcp: "settings.mcp",
   vectorModel: "settings.vectorModel",
   tts: "settings.tts",
   translation: "settings.translationTab",
@@ -88,6 +91,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
             {settingsTab === "reading" && <ReadSettingsPanel />}
             {settingsTab === "fonts" && <FontSettings />}
             {settingsTab === "ai" && <AISettings />}
+            {settingsTab === "mcp" && <MCPSettings />}
             {settingsTab === "vectorModel" && <VectorModelSettings />}
             {settingsTab === "tts" && <TTSSettings />}
             {settingsTab === "translation" && <TranslationSettings />}

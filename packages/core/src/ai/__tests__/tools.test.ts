@@ -54,7 +54,7 @@ import {
 import { search } from "../../rag/search";
 import { emitLibraryChanged } from "../../events/library-events";
 import { loadFromFS } from "../../stores/persist";
-import { getAvailableTools } from "../tools";
+import { getAvailableToolsSync as getAvailableTools } from "../tools";
 
 // ---- Helpers ----
 function findTool(tools: ReturnType<typeof getAvailableTools>, name: string) {

@@ -9,14 +9,17 @@ import App from "./App";
 import "./styles/globals.css";
 import { setEmbeddingWorkerFactory, setStreamingFetch } from "@readany/core/ai";
 import { BUILTIN_EMBEDDING_MODELS } from "@readany/core/ai/builtin-embedding-models";
+import { initMCPManager } from "@readany/core/ai/mcp";
 import { onLibraryChanged } from "@readany/core/events/library-events";
 import { setVectorDB } from "@readany/core/rag";
 import { setPlatformService } from "@readany/core/services";
+import { createMCPPlatformService } from "./lib/ai/mcp-platform-service";
 import { TauriPlatformService } from "./lib/platform/tauri-platform-service";
 import { syncLegacyDesktopLibraryRootConfig } from "./lib/storage/desktop-library-root";
 import { TauriVectorDB } from "./lib/tauri-vector-db";
 import { useLibraryStore } from "./stores/library-store";
 import { flushAllWrites } from "./stores/persist";
+import { useSettingsStore } from "./stores/settings-store";
 import { useVectorModelStore } from "./stores/vector-model-store";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 
@@ -40,6 +43,11 @@ setEmbeddingWorkerFactory(
 const tauriVectorDB = new TauriVectorDB();
 setVectorDB(tauriVectorDB);
 console.log("[VectorDB] TauriVectorDB reference set");
+
+// Initialize MCP manager
+const mcpPlatform = createMCPPlatformService();
+const mcpManager = initMCPManager(mcpPlatform);
+console.log("[MCP] MCP manager initialized");
 
 const desktopDataRootReady = syncLegacyDesktopLibraryRootConfig().catch(console.error);
 
@@ -92,6 +100,36 @@ i18nReady.then(() => {
   // Initialize database and load books
   desktopDataRootReady.then(() => {
     useLibraryStore.getState().loadBooks();
+  });
+
+  // Sync MCP servers from settings
+  const syncMCPServers = () => {
+    const { aiConfig } = useSettingsStore.getState();
+    const mcpServers = aiConfig.mcpServers || [];
+    mcpManager.syncServers(mcpServers).catch((err) => {
+      console.warn("[MCP] Failed to sync servers:", err);
+    });
+  };
+
+  // Initial sync after settings are hydrated
+  const { _hasHydrated } = useSettingsStore.getState();
+  if (_hasHydrated) {
+    syncMCPServers();
+  } else {
+    // Wait for hydration
+    const unsubscribe = useSettingsStore.subscribe((state) => {
+      if (state._hasHydrated) {
+        unsubscribe();
+        syncMCPServers();
+      }
+    });
+  }
+
+  // Re-sync when settings change
+  useSettingsStore.subscribe((state, prevState) => {
+    if (state.aiConfig.mcpServers !== prevState.aiConfig.mcpServers) {
+      syncMCPServers();
+    }
   });
 
   // Refresh library store when AI tools modify books/tags
