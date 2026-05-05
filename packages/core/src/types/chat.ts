@@ -154,8 +154,30 @@ export interface AIConfig {
   temperature: number;
   maxTokens: number;
   slidingWindowSize: number;
+  toolContextMode?: "focused" | "all";
+  mcpActivationPolicy?: "explicit" | "always";
+  dangerousToolConfirmation?: boolean;
+  enabledToolGroups?: Partial<Record<AIToolGroupId, boolean>>;
+  toolOverrides?: Record<string, AIToolOverride>;
+  notebookLmNotePrompt?: string;
   /** MCP 服务器配置 */
   mcpServers?: MCPServerConfig[];
+}
+
+export type AIToolGroupId =
+  | "reading-context"
+  | "content-rag"
+  | "analysis"
+  | "annotations"
+  | "library"
+  | "outputs"
+  | "skills"
+  | "mcp";
+
+export interface AIToolOverride {
+  enabled?: boolean;
+  description?: string;
+  usagePrompt?: string;
 }
 
 /** MCP 服务器配置 */

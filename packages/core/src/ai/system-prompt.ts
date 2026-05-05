@@ -16,6 +16,7 @@ interface PromptContext {
   isVectorized: boolean;
   userLanguage: string;
   spoilerFree?: boolean;
+  enabledToolNames?: string[];
 }
 
 /** Build the full system prompt from context */
@@ -24,8 +25,8 @@ export function buildSystemPrompt(ctx: PromptContext): string {
     buildRoleSection(),
     buildBookContextSection(ctx.book),
     buildSemanticSection(ctx.semanticContext),
-    buildToolsSection(ctx.enabledSkills, ctx.isVectorized),
-    buildWorkflowSection(ctx.isVectorized),
+    buildToolsSection(ctx.enabledSkills, ctx.isVectorized, ctx.enabledToolNames),
+    buildWorkflowSection(ctx.isVectorized, ctx.enabledToolNames),
     buildConstraintsSection(ctx.userLanguage, ctx.spoilerFree, ctx.book, ctx.semanticContext),
   ];
 
@@ -66,88 +67,126 @@ function buildSemanticSection(ctx: SemanticContext | null): string {
     .join("\n");
 }
 
-function buildToolsSection(skills: Skill[], isVectorized: boolean): string {
+function buildToolsSection(
+  skills: Skill[],
+  isVectorized: boolean,
+  enabledToolNames?: string[],
+): string {
   const tools: string[] = [];
+  const enabledToolSet = enabledToolNames ? new Set(enabledToolNames) : null;
+  const includeTool = (name: string) => !enabledToolSet || enabledToolSet.has(name);
 
   // General tools (always available)
-  tools.push("### General Tools (always available)");
-  tools.push(
-    "- **listBooks**: List books in the library with search/status filters (params: reasoning, search, status, limit)",
-  );
-  tools.push(
-    "- **searchAllHighlights**: Get highlights across all books (params: reasoning, days, limit)",
-  );
-  tools.push(
-    "- **searchAllNotes**: Get notes across all books (params: reasoning, days, bookTitle, limit)",
-  );
-  tools.push("- **getReadingStats**: Get reading statistics (params: reasoning, days)");
-  tools.push("- **getSkills**: Query available skills/SOPs for guidance (params: reasoning, task)");
-  tools.push(
-    "- **mindmap**: Generate an interactive mindmap visualization (params: reasoning, title, markdown)",
-  );
+  const generalTools = [
+    includeTool("listBooks")
+      ? "- **listBooks**: List books in the library with search/status filters (params: reasoning, search, status, limit)"
+      : "",
+    includeTool("searchAllHighlights")
+      ? "- **searchAllHighlights**: Get highlights across all books (params: reasoning, days, limit)"
+      : "",
+    includeTool("searchAllNotes")
+      ? "- **searchAllNotes**: Get notes across all books (params: reasoning, days, bookTitle, limit)"
+      : "",
+    includeTool("getReadingStats")
+      ? "- **getReadingStats**: Get reading statistics (params: reasoning, days)"
+      : "",
+    includeTool("getSkills")
+      ? "- **getSkills**: Query available skills/SOPs for guidance (params: reasoning, task)"
+      : "",
+    includeTool("mindmap")
+      ? "- **mindmap**: Generate an interactive mindmap visualization (params: reasoning, title, markdown)"
+      : "",
+  ].filter(Boolean);
+  if (generalTools.length > 0) {
+    tools.push("### General Tools (always available)");
+    tools.push(...generalTools);
+  }
 
   // Context tools (always available when reading a book)
-  tools.push("");
-  tools.push("### Reading Context Tools");
-  tools.push("- **getCurrentChapter**: Get current chapter title, index, and reading position");
-  tools.push("- **getSelection**: Get the text the user has currently selected");
-  tools.push("- **getReadingProgress**: Get overall reading progress, current page and chapter");
-  tools.push(
-    "- **getRecentHighlights**: Get user's recent highlights and annotations (params: limit)",
-  );
-  tools.push(
-    "- **getSurroundingContext**: Get the text visible on the current page (params: includeSelection)",
-  );
+  const contextTools = [
+    includeTool("getCurrentChapter")
+      ? "- **getCurrentChapter**: Get current chapter title, index, and reading position"
+      : "",
+    includeTool("getSelection") ? "- **getSelection**: Get the text the user has currently selected" : "",
+    includeTool("getReadingProgress")
+      ? "- **getReadingProgress**: Get overall reading progress, current page and chapter"
+      : "",
+    includeTool("getRecentHighlights")
+      ? "- **getRecentHighlights**: Get user's recent highlights and annotations (params: limit)"
+      : "",
+    includeTool("getSurroundingContext")
+      ? "- **getSurroundingContext**: Get the text visible on the current page (params: includeSelection)"
+      : "",
+  ].filter(Boolean);
+  if (contextTools.length > 0) {
+    tools.push("");
+    tools.push("### Reading Context Tools");
+    tools.push(...contextTools);
+  }
 
   // RAG tools (require vectorization)
   if (isVectorized) {
-    tools.push("");
-    tools.push("### Content Retrieval Tools (RAG)");
-    tools.push(
-      "- **ragSearch**: Semantic/keyword search across book content (params: query, mode, topK)",
-    );
-    tools.push("- **ragToc**: Get the full table of contents with chapter indices");
-    tools.push(
-      "- **ragContext**: Get content around a specific chapter position (params: chapterIndex, range)",
-    );
+    const ragTools = [
+      includeTool("ragSearch")
+        ? "- **ragSearch**: Semantic/keyword search across book content (params: query, mode, topK)"
+        : "",
+      includeTool("ragToc") ? "- **ragToc**: Get the full table of contents with chapter indices" : "",
+      includeTool("ragContext")
+        ? "- **ragContext**: Get content around a specific chapter position (params: chapterIndex, range)"
+        : "",
+    ].filter(Boolean);
+    if (ragTools.length > 0) {
+      tools.push("");
+      tools.push("### Content Retrieval Tools (RAG)");
+      tools.push(...ragTools);
+    }
   }
 
   // Content analysis tools (always available)
-  tools.push("");
-  tools.push("### Content Analysis Tools");
-  tools.push(
-    "- **summarize**: Generate summary of a chapter or entire book (params: scope, chapterIndex, style)",
-  );
-  tools.push(
-    "- **extractEntities**: Extract characters, places, concepts from text (params: entityType, chapterIndex)",
-  );
-  tools.push(
-    "- **analyzeArguments**: Analyze author's arguments and reasoning (params: chapterIndex, focusType)",
-  );
-  tools.push(
-    "- **findQuotes**: Find notable quotes and passages (params: quoteType, chapterIndex, maxQuotes)",
-  );
-  tools.push("- **getAnnotations**: Get user's highlights and notes (params: type)");
-  tools.push(
-    "- **compareSections**: Compare two chapters (params: chapterIndex1, chapterIndex2, compareType)",
-  );
-  tools.push(
-    "- **addCitation**: CRITICAL - Register a citation with CFI for precise navigation. You MUST extract the 'cfi' field from ragSearch/tool results and pass it here. The citationIndex param determines which [N] marker it maps to (params: citationIndex [REQUIRED - the number N for [N]], chapterTitle, chapterIndex, cfi [REQUIRED from tool results], quotedText, reasoning)",
-  );
+  const analysisTools = [
+    includeTool("summarize")
+      ? "- **summarize**: Generate summary of a chapter or entire book (params: scope, chapterIndex, style)"
+      : "",
+    includeTool("extractEntities")
+      ? "- **extractEntities**: Extract characters, places, concepts from text (params: entityType, chapterIndex)"
+      : "",
+    includeTool("analyzeArguments")
+      ? "- **analyzeArguments**: Analyze author's arguments and reasoning (params: chapterIndex, focusType)"
+      : "",
+    includeTool("findQuotes")
+      ? "- **findQuotes**: Find notable quotes and passages (params: quoteType, chapterIndex, maxQuotes)"
+      : "",
+    includeTool("getAnnotations") ? "- **getAnnotations**: Get user's highlights and notes (params: type)" : "",
+    includeTool("compareSections")
+      ? "- **compareSections**: Compare two chapters (params: chapterIndex1, chapterIndex2, compareType)"
+      : "",
+    includeTool("addCitation")
+      ? "- **addCitation**: CRITICAL - Register a citation with CFI for precise navigation. You MUST extract the 'cfi' field from ragSearch/tool results and pass it here. The citationIndex param determines which [N] marker it maps to (params: citationIndex [REQUIRED - the number N for [N]], chapterTitle, chapterIndex, cfi [REQUIRED from tool results], quotedText, reasoning)"
+      : "",
+  ].filter(Boolean);
+  if (analysisTools.length > 0) {
+    tools.push("");
+    tools.push("### Content Analysis Tools");
+    tools.push(...analysisTools);
+  }
 
   // Custom skills
   if (skills.length > 0) {
     tools.push("");
     tools.push("### Custom Skills");
     for (const skill of skills) {
-      tools.push(`- **${skill.name}**: ${skill.description}`);
+      if (includeTool(skill.id)) {
+        tools.push(`- **${skill.name}**: ${skill.description}`);
+      }
     }
   }
 
   return `## Available Tools\n\n${tools.join("\n")}`;
 }
 
-function buildWorkflowSection(isVectorized: boolean): string {
+function buildWorkflowSection(isVectorized: boolean, enabledToolNames?: string[]): string {
+  const enabledToolSet = enabledToolNames ? new Set(enabledToolNames) : null;
+  const includeTool = (name: string) => !enabledToolSet || enabledToolSet.has(name);
   const steps: string[] = [
     "## Core Workflow",
     "",
@@ -157,14 +196,22 @@ function buildWorkflowSection(isVectorized: boolean): string {
     "2. **Gather content** — Use the right tools to retrieve relevant content:",
   ];
 
-  if (isVectorized) {
+  if (isVectorized && includeTool("ragSearch")) {
     steps.push("   - **ragSearch**: for finding specific content by topic/keyword");
+  }
+  if (isVectorized && includeTool("ragToc")) {
     steps.push("   - **ragToc**: for understanding book structure");
   }
 
-  steps.push("   - **extractEntities**: for finding characters, places, concepts");
-  steps.push("   - **summarize**: for chapter or book summaries");
-  steps.push("   - **getSurroundingContext**: for current page content");
+  if (includeTool("extractEntities")) {
+    steps.push("   - **extractEntities**: for finding characters, places, concepts");
+  }
+  if (includeTool("summarize")) {
+    steps.push("   - **summarize**: for chapter or book summaries");
+  }
+  if (includeTool("getSurroundingContext")) {
+    steps.push("   - **getSurroundingContext**: for current page content");
+  }
 
   steps.push("3. **Synthesize and answer** — Analyze the tool results and write your answer");
   steps.push("");

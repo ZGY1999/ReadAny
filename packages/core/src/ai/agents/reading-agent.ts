@@ -16,6 +16,7 @@ import type { AIConfig, Book, SemanticContext, Skill } from "../../types";
 import { createChatModel } from "../llm-provider";
 import { buildSystemPrompt } from "../system-prompt";
 import { ThinkTagStreamParser } from "../think-tag-parser";
+import { routeToolsForTurn } from "../tools/tool-router";
 import type { ToolDefinition, ToolParameter } from "../tools/tool-types";
 
 // --- Stream Event Types ---
@@ -93,7 +94,17 @@ function buildZodSchema(
   return z.object(shape);
 }
 
-export function appendRuntimeToolContext(systemPrompt: string, tools: ToolDefinition[]): string {
+export function appendRuntimeToolContext(
+  systemPrompt: string,
+  context: ToolDefinition[] | string[],
+): string {
+  if (context.length === 0) return systemPrompt;
+
+  if (typeof context[0] === "string") {
+    return [systemPrompt, ...(context as string[])].filter(Boolean).join("\n\n");
+  }
+
+  const tools = context as ToolDefinition[];
   const mcpTools = tools.filter((tool) => tool.name.startsWith("mcp_"));
   if (mcpTools.length === 0) return systemPrompt;
 
@@ -155,12 +166,19 @@ export async function* streamReadingAgent(
     // Check abort after async operation
     if (isAborted()) return;
 
-    // Register ALL tools via injected getAvailableTools (supports async for MCP)
-    const tools = await getAvailableTools({
+    // Register available tools, then route them for this turn so MCP/context bloat
+    // does not leak into ordinary reading questions.
+    const allTools = await getAvailableTools({
       bookId: book?.id || null,
       isVectorized,
       enabledSkills,
     });
+    const routing = routeToolsForTurn({
+      userInput,
+      aiConfig,
+      tools: allTools,
+    });
+    const tools = routing.enabledTools;
 
     // Build system prompt
     const systemPrompt = appendRuntimeToolContext(
@@ -171,8 +189,9 @@ export async function* streamReadingAgent(
         isVectorized,
         userLanguage: "zh-CN",
         spoilerFree,
+        enabledToolNames: tools.map((tool) => tool.name),
       }),
-      tools,
+      routing.promptAdditions,
     );
 
     // Build input messages (history + user input, without system — handled by agent prompt)

@@ -6,6 +6,7 @@ import { type SettingsTab, useAppStore } from "@/stores/app-store";
 import { cn } from "@readany/core/utils";
 import { useTranslation } from "react-i18next";
 import { AISettings } from "./AISettings";
+import { AIToolsSettings } from "./AIToolsSettings";
 import { AboutSettings } from "./AboutSettings";
 import { FontSettings } from "./FontSettings";
 import { GeneralSettings } from "./GeneralSettings";
@@ -26,6 +27,7 @@ const TAB_IDS: SettingsTab[] = [
   "reading",
   "fonts",
   "ai",
+  "aiTools",
   "mcp",
   "vectorModel",
   "tts",
@@ -38,12 +40,26 @@ const TAB_KEYS: Record<SettingsTab, string> = {
   reading: "settings.reading",
   fonts: "settings.fonts",
   ai: "settings.ai",
+  aiTools: "settings.aiTools",
   mcp: "settings.mcp",
   vectorModel: "settings.vectorModel",
   tts: "settings.tts",
   translation: "settings.translationTab",
   sync: "settings.sync",
   about: "settings.about",
+};
+const TAB_FALLBACKS: Record<SettingsTab, string> = {
+  general: "通用",
+  reading: "阅读",
+  fonts: "字体",
+  ai: "AI",
+  aiTools: "AI 工具",
+  mcp: "MCP",
+  vectorModel: "向量模型",
+  tts: "朗读",
+  translation: "翻译",
+  sync: "同步",
+  about: "关于",
 };
 
 export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
@@ -79,7 +95,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
                   )}
                   onClick={() => setActiveTab(id)}
                 >
-                  {t(TAB_KEYS[id])}
+                  {t(TAB_KEYS[id], TAB_FALLBACKS[id])}
                 </button>
               ))}
             </nav>
@@ -91,6 +107,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
             {settingsTab === "reading" && <ReadSettingsPanel />}
             {settingsTab === "fonts" && <FontSettings />}
             {settingsTab === "ai" && <AISettings />}
+            {settingsTab === "aiTools" && <AIToolsSettings />}
             {settingsTab === "mcp" && <MCPSettings />}
             {settingsTab === "vectorModel" && <VectorModelSettings />}
             {settingsTab === "tts" && <TTSSettings />}

@@ -188,6 +188,14 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         action: () => openSettingsTab("ai"),
       },
       {
+        id: "settings.aiTools",
+        label: t("settings.aiTools", "AI 工具"),
+        keywords: ["ai", "tools", "mcp", "notebooklm", "context"],
+        category: "settings",
+        icon: Brain,
+        action: () => openSettingsTab("aiTools"),
+      },
+      {
         id: "settings.vectorModel",
         label: t("settings.vm_title"),
         keywords: ["vector", "embedding", "semantic", "search"],

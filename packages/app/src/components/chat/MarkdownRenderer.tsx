@@ -4,10 +4,13 @@ import type { CitationPart } from "@readany/core/types/message";
  * MarkdownRenderer — renders AI markdown responses with:
  * - GitHub Flavored Markdown (tables, strikethrough, task lists, autolinks)
  * - Syntax-highlighted code blocks via rehype-highlight
+ * - LaTeX math blocks via KaTeX
  * - Mermaid diagrams via beautiful-mermaid (synchronous SVG rendering)
  */
 import { renderMermaidSVG } from "beautiful-mermaid";
 import * as d3 from "d3";
+import katex from "katex";
+import "katex/dist/katex.min.css";
 import { ArrowUpRight, Check, Copy, Download, Maximize2, Minimize2, RotateCcw } from "lucide-react";
 import React, {
   useMemo,
@@ -23,13 +26,144 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import Markdown from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
+import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
 import { toast } from "sonner";
 
 const CitationContext = createContext<{
   citations?: CitationPart[];
   onCitationClick?: (citation: CitationPart) => void;
 }>({});
+
+function preprocessMathBlocks(markdown: string): string {
+  const lines = markdown.split("\n");
+  const output: string[] = [];
+  const mathLines: string[] = [];
+  let inFence = false;
+  let inMath = false;
+
+  const pushMathBlock = (tex: string) => {
+    const trimmed = tex.trim();
+    if (!trimmed) return;
+    if (output.length > 0 && output[output.length - 1] !== "") {
+      output.push("");
+    }
+    output.push("$$");
+    output.push(trimmed);
+    output.push("$$");
+    output.push("");
+  };
+
+  const flushMath = () => {
+    pushMathBlock(mathLines.join("\n"));
+    mathLines.length = 0;
+  };
+
+  const processInlineMathBlocks = (line: string) => {
+    let rest = line;
+    while (rest.includes("$$")) {
+      const start = rest.indexOf("$$");
+      const end = rest.indexOf("$$", start + 2);
+      if (end === -1) break;
+
+      const before = rest.slice(0, start);
+      const tex = rest.slice(start + 2, end);
+      if (before.trim()) output.push(before);
+      pushMathBlock(tex);
+      rest = rest.slice(end + 2);
+    }
+    if (rest.trim() || !line.includes("$$")) {
+      output.push(rest);
+    }
+  };
+
+  const hasClosedInlineMathBlock = (line: string) => {
+    const start = line.indexOf("$$");
+    return start !== -1 && line.indexOf("$$", start + 2) !== -1;
+  };
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+
+    if (!inMath && trimmed.startsWith("```")) {
+      inFence = !inFence;
+      output.push(line);
+      continue;
+    }
+
+    if (!inFence) {
+      if (inMath) {
+        const closeIndex = line.indexOf("$$");
+        if (closeIndex !== -1) {
+          mathLines.push(line.slice(0, closeIndex));
+          flushMath();
+          inMath = false;
+          const trailing = line.slice(closeIndex + 2);
+          if (trailing.trim()) {
+            processInlineMathBlocks(trailing);
+          }
+        } else {
+          mathLines.push(line);
+        }
+        continue;
+      }
+
+      const singleLineMath = trimmed.match(/^\$\$([\s\S]+)\$\$$/);
+      if (singleLineMath) {
+        pushMathBlock(singleLineMath[1]);
+        continue;
+      }
+
+      if (hasClosedInlineMathBlock(line)) {
+        processInlineMathBlocks(line);
+        continue;
+      }
+
+      if (trimmed === "$$") {
+        inMath = true;
+        mathLines.length = 0;
+        continue;
+      }
+
+      if (trimmed.startsWith("$$")) {
+        inMath = true;
+        mathLines.length = 0;
+        mathLines.push(line.replace(/^\s*\$\$/, ""));
+        continue;
+      }
+    }
+
+    output.push(line);
+  }
+
+  if (inMath) {
+    output.push("$$");
+    output.push(...mathLines);
+  }
+
+  return output.join("\n");
+}
+
+const MathBlock = memo(function MathBlock({ tex }: { tex: string }) {
+  const html = useMemo(
+    () =>
+      katex.renderToString(tex, {
+        displayMode: true,
+        throwOnError: false,
+        strict: "ignore",
+        trust: false,
+      }),
+    [tex],
+  );
+
+  return (
+    <div
+      className="math-block"
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
+});
 
 const MermaidBlock = memo(function MermaidBlock({ code }: { code: string }) {
   const { t } = useTranslation();
@@ -391,6 +525,10 @@ const StaticCode = memo(function StaticCode({
   const langMatch = /language-(\w+)/.exec(codeClassName || "");
   const lang = langMatch?.[1];
 
+  if (lang === "math" || lang === "latex" || lang === "tex") {
+    return <MathBlock tex={text} />;
+  }
+
   // Inline code (no language class, no newlines)
   if (!lang && !text.includes("\n")) {
     return (
@@ -579,8 +717,8 @@ interface MarkdownRendererProps {
   onCitationClick?: (citation: CitationPart) => void;
 }
 
-const remarkPlugins = [remarkGfm];
-const rehypePlugins = [rehypeHighlight];
+const remarkPlugins = [remarkMath, remarkGfm];
+const rehypePlugins = [rehypeKatex, rehypeHighlight];
 
 /** Process text children to find and replace [1], [2] citations with clickable links */
 function processCitationText(
@@ -642,7 +780,8 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
 
   // Append a unicode cursor placeholder that we style via CSS when streaming.
   // This keeps the cursor inline with the last text rather than on a new line.
-  const displayContent = isStreaming ? `${content}\u200B` : content;
+  const normalizedContent = useMemo(() => preprocessMathBlocks(content), [content]);
+  const displayContent = isStreaming ? `${normalizedContent}\u200B` : normalizedContent;
 
   return (
     <CitationContext.Provider value={{ citations, onCitationClick }}>

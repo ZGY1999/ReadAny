@@ -180,9 +180,12 @@ function ReasoningPartView({ part }: { part: ReasoningPart }) {
           </CollapsibleTrigger>
           <CollapsibleContent>
             <div className="max-h-48 overflow-y-auto border-t border-border/50 bg-muted/30 p-3">
-              <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
-                {throttledText}
-              </p>
+              <div className="chat-markdown max-w-none text-sm leading-relaxed text-foreground">
+                <MarkdownRenderer
+                  content={throttledText}
+                  isStreaming={part.status === "running"}
+                />
+              </div>
             </div>
           </CollapsibleContent>
         </div>

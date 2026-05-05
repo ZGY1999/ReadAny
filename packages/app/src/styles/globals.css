@@ -210,6 +210,18 @@
   border-radius: 0.5rem;
 }
 
+.chat-markdown .math-block {
+  margin: 0.6em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25em 0.5em;
+  text-align: center;
+}
+
+.chat-markdown .math-block .katex-display {
+  margin: 0.25em 0;
+}
+
 /* Code blocks */
 .chat-markdown pre {
   margin: 0.6em 0;

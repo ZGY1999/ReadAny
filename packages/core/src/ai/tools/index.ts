@@ -40,6 +40,20 @@ import type { ToolDefinition } from "./tool-types";
 // Re-export types and key functions for external consumers
 export type { ToolDefinition, ToolParameter } from "./tool-types";
 export { getContextTools } from "./context-tools";
+export {
+  DEFAULT_ENABLED_TOOL_GROUPS,
+  DEFAULT_NOTEBOOKLM_NOTE_PROMPT,
+  DEFAULT_TOOL_CONTEXT_CONFIG,
+  getDefaultToolMetadata,
+  getToolMetadata,
+  routeToolsForTurn,
+} from "./tool-router";
+export type {
+  ToolDangerLevel,
+  ToolMetadata,
+  ToolRoutingResult,
+  ToolSource,
+} from "./tool-router";
 
 /** Get general (non-book-specific) tools */
 function getGeneralTools(): ToolDefinition[] {

@@ -7,6 +7,7 @@ import {
   providerRequiresApiKey,
 } from "../utils";
 import { logAIEndpointDebug, summarizeDebugText } from "../ai/request-debug";
+import { DEFAULT_TOOL_CONTEXT_CONFIG } from "../ai/tools/tool-router";
 import { withPersist } from "./persist";
 
 export interface SettingsState {
@@ -24,7 +25,21 @@ export interface SettingsState {
   updateReadSettings: (updates: Partial<ReadSettings>) => void;
   updateTranslationConfig: (updates: Partial<TranslationConfig>) => void;
   updateAIConfig: (
-    updates: Partial<Pick<AIConfig, "temperature" | "maxTokens" | "slidingWindowSize" | "mcpServers">>,
+    updates: Partial<
+      Pick<
+        AIConfig,
+        | "temperature"
+        | "maxTokens"
+        | "slidingWindowSize"
+        | "mcpServers"
+        | "toolContextMode"
+        | "mcpActivationPolicy"
+        | "dangerousToolConfirmation"
+        | "enabledToolGroups"
+        | "toolOverrides"
+        | "notebookLmNotePrompt"
+      >
+    >,
   ) => void;
 
   // Endpoint management
@@ -78,6 +93,7 @@ const defaultAIConfig: AIConfig = {
   temperature: 0.7,
   maxTokens: 4096,
   slidingWindowSize: 8,
+  ...DEFAULT_TOOL_CONTEXT_CONFIG,
 };
 
 /**
