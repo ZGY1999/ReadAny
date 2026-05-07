@@ -217,6 +217,11 @@
     "vec_indexing": "入库中...",
     "vec_processing": "处理中...",
     "vec_queued": "排队中",
+    "vec_failed": "向量化失败",
+    "vec_failed_short": "失败",
+    "vec_batch_started": "已开始向量化 {{count}} 本书",
+    "vec_batch_failed": "{{failed}} 本书向量化失败",
+    "vec_batch_completed": "向量化完成",
     "manageTags": "管理标签",
     "remote": "需下载",
     "downloading": "下载中"

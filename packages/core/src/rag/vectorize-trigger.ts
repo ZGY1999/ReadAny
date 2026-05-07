@@ -291,7 +291,9 @@ async function generateRemoteEmbeddings(
     headers.Authorization = `Bearer ${selectedModel.apiKey}`;
   }
 
-  const batchSize = 20;
+  // DashScope text-embedding-v4 rejects batches larger than 10. Keep the
+  // OpenAI-compatible path conservative so vectorization works across providers.
+  const batchSize = isOllama ? 20 : 10;
   for (let i = 0; i < chunks.length; i += batchSize) {
     const batch = chunks.slice(i, i + batchSize);
     const texts = batch.map((c) => c.content);

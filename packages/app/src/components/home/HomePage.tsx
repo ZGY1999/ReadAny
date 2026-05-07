@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { BookCard } from "./BookCard";
 import { BookGrid } from "./BookGrid";
 import { GroupCard } from "./GroupCard";
@@ -244,11 +245,26 @@ export function HomePage() {
   const handleBatchVectorize = useCallback(async () => {
     if (selectedBookIds.size === 0) return;
     const selectedBooks = books.filter((b) => selectedBookIds.has(b.id));
-    for (const book of selectedBooks) {
-      triggerVectorizeBook(book.id, book.filePath);
+    toast.message(t("home.vec_batch_started", "已开始向量化 {{count}} 本书", { count: selectedBooks.length }));
+    const results = await Promise.allSettled(
+      selectedBooks.map((book) => triggerVectorizeBook(book.id, book.filePath)),
+    );
+    const failed = results.filter((result) => result.status === "rejected");
+    if (failed.length > 0) {
+      const firstReason = failed[0]?.status === "rejected" ? failed[0].reason : null;
+      const message = firstReason instanceof Error ? firstReason.message : String(firstReason ?? "");
+      toast.error(
+        t("home.vec_batch_failed", "{{failed}} 本书向量化失败", { failed: failed.length }),
+        {
+          description: message ? (message.length > 300 ? `${message.slice(0, 300)}...` : message) : undefined,
+          duration: 8000,
+        },
+      );
+    } else {
+      toast.success(t("home.vec_batch_completed", "向量化完成"));
     }
     exitSelectionMode();
-  }, [selectedBookIds, books, exitSelectionMode]);
+  }, [selectedBookIds, books, exitSelectionMode, t]);
 
   const handleBatchRemoveFromGroup = useCallback(() => {
     if (selectedBookIds.size === 0) return;

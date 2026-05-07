@@ -16,6 +16,14 @@ import { extractBookChapters } from "./book-extractor";
 
 export type { VectorizeStatusCallback };
 
+function normalizeEmbeddingsUrl(url: string): string {
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.endsWith("/api/embed") || trimmed.endsWith("/embeddings")) {
+    return trimmed;
+  }
+  return `${trimmed.replace(/\/+$/, "")}/embeddings`;
+}
+
 /**
  * App-level wrapper: reads store state, extracts chapters from the book file,
  * then delegates to the core pipeline.
@@ -39,7 +47,7 @@ export async function triggerVectorizeBook(
       const selected = vmState.getSelectedVectorModel();
       if (!selected) return null;
       return {
-        url: selected.url,
+        url: normalizeEmbeddingsUrl(selected.url),
         apiKey: selected.apiKey,
         modelId: selected.modelId,
       };

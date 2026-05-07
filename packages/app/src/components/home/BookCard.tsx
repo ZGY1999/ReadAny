@@ -20,6 +20,7 @@ import { useReaderStore } from "@/stores/reader-store";
 import { useVectorModelStore } from "@/stores/vector-model-store";
 import type { Book, VectorizeProgress } from "@readany/core/types";
 import {
+  AlertCircle,
   Check,
   ChevronRight,
   Database,
@@ -33,6 +34,7 @@ import {
 } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 
 interface BookCardProps {
   book: Book;
@@ -68,6 +70,7 @@ export const BookCard = memo(function BookCard({
   const [imageError, setImageError] = useState(false);
   const [vectorizing, setVectorizing] = useState(false);
   const [vectorProgress, setVectorProgress] = useState<VectorizeProgress | null>(null);
+  const [vectorError, setVectorError] = useState<string | null>(null);
   const [configGuide, setConfigGuide] = useState<ConfigGuideType>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [preserveDataOnDelete, setPreserveDataOnDelete] = useState(true);
@@ -76,6 +79,7 @@ export const BookCard = memo(function BookCard({
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
   const suppressOpenUntilRef = useRef(0);
+  const vectorErrorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const progressPct = Math.round(book.progress * 100);
   const coverSrc = useResolvedSrc(book.meta.coverUrl);
   const syncVersion = useSyncVersion();
@@ -91,6 +95,14 @@ export const BookCard = memo(function BookCard({
     }
     setImageLoaded(false);
   }, [coverImageKey]);
+
+  useEffect(() => {
+    return () => {
+      if (vectorErrorTimerRef.current) {
+        clearTimeout(vectorErrorTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleOpen = async () => {
     if (isSelectionMode) {
@@ -126,12 +138,28 @@ export const BookCard = memo(function BookCard({
       }
 
       setVectorizing(true);
+      setVectorError(null);
+      if (vectorErrorTimerRef.current) {
+        clearTimeout(vectorErrorTimerRef.current);
+        vectorErrorTimerRef.current = null;
+      }
       try {
         await triggerVectorizeBook(book.id, book.filePath, (progress) => {
           setVectorProgress({ ...progress });
         });
       } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        const details = message.length > 300 ? `${message.slice(0, 300)}...` : message;
+        setVectorError(details);
+        toast.error(t("home.vec_failed", "向量化失败"), {
+          description: details,
+          duration: 8000,
+        });
         console.error("[BookCard] Vectorization failed:", err);
+        vectorErrorTimerRef.current = setTimeout(() => {
+          setVectorError(null);
+          vectorErrorTimerRef.current = null;
+        }, 12000);
       } finally {
         setVectorizing(false);
         setVectorProgress(null);
@@ -290,6 +318,18 @@ export const BookCard = memo(function BookCard({
           <div className="absolute left-1 top-1 z-10 flex items-center gap-0.5 rounded bg-green-600/80 px-1 py-0.5 backdrop-blur-sm">
             <Database className="h-2.5 w-2.5 text-white" />
             <span className="text-[9px] font-medium text-white">{t("home.vec_indexed")}</span>
+          </div>
+        )}
+
+        {vectorError && !vectorizing && (
+          <div
+            className="absolute left-1 top-1 z-10 flex max-w-[calc(100%-0.5rem)] items-center gap-0.5 rounded bg-red-600/85 px-1 py-0.5 backdrop-blur-sm"
+            title={vectorError}
+          >
+            <AlertCircle className="h-2.5 w-2.5 shrink-0 text-white" />
+            <span className="truncate text-[9px] font-medium text-white">
+              {t("home.vec_failed_short", "失败")}
+            </span>
           </div>
         )}
 
